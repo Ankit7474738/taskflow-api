@@ -83,3 +83,81 @@ def test_invalid_status_is_rejected():
 
 def test_empty_title_is_rejected():
     assert client.post("/tasks", json={"title": ""}).status_code == 422
+
+
+def test_invalid_due_date_returns_422():
+    response = client.post("/tasks", json={"title": "Test", "due_date": "not-a-date"})
+    assert response.status_code == 422
+
+
+def test_invalid_due_date_update_returns_422():
+    created = create_task("Original")
+    response = client.patch(f"/tasks/{created['id']}", json={"due_date": "not-a-date"})
+    assert response.status_code == 422
+
+
+def test_overdue_only_excludes_completed_tasks():
+    from datetime import datetime, timezone, timedelta
+    past = (datetime.now(timezone.utc) - timedelta(days=1)).isoformat()
+    create_task("Done task", status="done", priority="medium")
+    # Update with past due_date
+    tasks = client.get("/tasks").json()
+    task_id = tasks["items"][0]["id"]
+    client.patch(f"/tasks/{task_id}", json={"due_date": past})
+    response = client.get("/tasks?overdue_only=true")
+    assert response.status_code == 200
+    assert response.json()["total"] == 0
+
+
+def test_overdue_only_excludes_undated_tasks():
+    create_task("No due date")
+    response = client.get("/tasks?overdue_only=true")
+    assert response.status_code == 200
+    assert response.json()["total"] == 0
+
+
+def test_overdue_only_includes_past_due_open_tasks():
+    from datetime import datetime, timezone, timedelta
+    past = (datetime.now(timezone.utc) - timedelta(days=1)).isoformat()
+    response = client.post("/tasks", json={"title": "Overdue task", "due_date": past})
+    assert response.status_code == 201
+    response = client.get("/tasks?overdue_only=true")
+    assert response.status_code == 200
+    assert response.json()["total"] == 1
+    assert response.json()["items"][0]["title"] == "Overdue task"
+
+
+def test_future_due_date_not_overdue():
+    from datetime import datetime, timezone, timedelta
+    future = (datetime.now(timezone.utc) + timedelta(days=1)).isoformat()
+    response = client.post("/tasks", json={"title": "Future task", "due_date": future})
+    assert response.status_code == 201
+    response = client.get("/tasks?overdue_only=true")
+    assert response.status_code == 200
+    assert response.json()["total"] == 0
+
+
+def test_overdue_only_combines_with_status_priority_pagination():
+    from datetime import datetime, timezone, timedelta
+    past = (datetime.now(timezone.utc) - timedelta(days=1)).isoformat()
+    future = (datetime.now(timezone.utc) + timedelta(days=1)).isoformat()
+    
+    # Create tasks with various combinations
+    client.post("/tasks", json={"title": "Overdue high todo", "due_date": past, "priority": "high", "status": "todo"})
+    client.post("/tasks", json={"title": "Overdue low todo", "due_date": past, "priority": "low", "status": "todo"})
+    client.post("/tasks", json={"title": "Overdue high done", "due_date": past, "priority": "high", "status": "done"})
+    client.post("/tasks", json={"title": "Future high todo", "due_date": future, "priority": "high", "status": "todo"})
+    client.post("/tasks", json={"title": "No date high todo", "priority": "high", "status": "todo"})
+    
+    # Filter: overdue_only + priority=high
+    response = client.get("/tasks?overdue_only=true&priority=high")
+    assert response.status_code == 200
+    assert response.json()["total"] == 1
+    assert response.json()["items"][0]["title"] == "Overdue high todo"
+    
+    # Filter: overdue_only + status=todo (default) + pagination
+    response = client.get("/tasks?overdue_only=true&page=1&page_size=1")
+    assert response.status_code == 200
+    assert response.json()["total"] == 2  # Overdue high todo + Overdue low todo
+    assert len(response.json()["items"]) == 1
+    assert response.json()["page"] == 1
