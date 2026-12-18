@@ -30,6 +30,18 @@ pytest -q
 curl "http://127.0.0.1:8000/tasks?status=todo&priority=high&page=1&page_size=10"
 ```
 
+Create a task with a due date:
+```powershell
+curl -X POST "http://127.0.0.1:8000/tasks" \
+  -H "Content-Type: application/json" \
+  -d '{"title": "Finish report", "due_date": "2025-12-31T23:59:59Z"}'
+```
+
+List overdue tasks:
+```powershell
+curl "http://127.0.0.1:8000/tasks?overdue_only=true"
+```
+
 ## Structure
 - `app/models.py`: task domain model and enums
 - `app/schemas.py`: request/response validation

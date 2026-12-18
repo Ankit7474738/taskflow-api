@@ -19,9 +19,10 @@ def list_tasks(
     priority: TaskPriority | None = None,
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=20, ge=1, le=100),
+    overdue_only: bool = Query(default=False),
 ) -> TaskListResponse:
     items, total = task_service.list_tasks(
-        status=status_filter, priority=priority, page=page, page_size=page_size
+        status=status_filter, priority=priority, page=page, page_size=page_size, overdue_only=overdue_only
     )
     return TaskListResponse(items=items, total=total, page=page, page_size=page_size)
 

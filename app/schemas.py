@@ -8,6 +8,7 @@ class TaskCreate(BaseModel):
     description: str = Field(default="", max_length=2000)
     status: TaskStatus = TaskStatus.TODO
     priority: TaskPriority = TaskPriority.MEDIUM
+    due_date: datetime | None = Field(default=None, description='ISO-8601 datetime for task deadline')
 
 
 class TaskUpdate(BaseModel):
@@ -15,6 +16,7 @@ class TaskUpdate(BaseModel):
     description: str | None = Field(default=None, max_length=2000)
     status: TaskStatus | None = None
     priority: TaskPriority | None = None
+    due_date: datetime | None = Field(default=None, description='ISO-8601 datetime for task deadline')
 
 
 class TaskResponse(BaseModel):
@@ -26,6 +28,7 @@ class TaskResponse(BaseModel):
     priority: TaskPriority
     created_at: datetime
     updated_at: datetime
+    due_date: datetime | None
 
 
 class TaskListResponse(BaseModel):
